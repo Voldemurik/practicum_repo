@@ -1,0 +1,67 @@
+import datetime
+from decimal import Decimal
+
+DATE_FORMAT = '%Y-%m-%d'
+
+
+def add(items, title, amount, expiration_date=None):
+    if expiration_date is not None:
+        expiration_date = datetime.datetime.strptime(
+            expiration_date, DATE_FORMAT
+        ).date()
+    if title not in items:
+        items[title] = []
+    items[title].append({
+        'amount': amount,
+        'expiration_date': expiration_date,
+    })
+
+
+def add_by_note(items, note):
+    parts = note.split()
+    try:
+        # Проверка, является ли последнее слово датой.
+        datetime.datetime.strptime(parts[-1], DATE_FORMAT)
+        title = ' '.join(parts[:-2])
+        amount = Decimal(parts[-2])
+        expiration_date = parts[-1]
+    except ValueError:
+        # Если даты нет, последнее слово - количество.
+        title = ' '.join(parts[:-1])
+        amount = Decimal(parts[-1])
+        expiration_date = None
+    add(items, title, amount, expiration_date)
+
+def find(items, needle):
+    result = []
+    for title in items:
+        if needle.lower() in title.lower():
+            result.append(title)
+    return result
+
+
+def get_amount(items, needle):
+    total = Decimal('0')
+    for title in find(items, needle):
+        for batch in items[title]:
+            total += batch['amount']
+
+    return total
+
+
+def get_expired(items, in_advance_days=0):
+    expired = {}
+    check_date = datetime.date.today() + datetime.timedelta(
+        days=in_advance_days
+    )
+    for title, batches in items.items():
+        for batch in batches:
+            expiration_date = batch['expiration_date']
+            if (
+                expiration_date is not None
+                and expiration_date <= check_date
+            ):
+                expired[title] = (
+                    expired.get(title, Decimal('0')) + batch['amount']
+                )
+    return list(expired.items())
